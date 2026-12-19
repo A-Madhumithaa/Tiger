@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TIGER RUSH — Open-World 3D Wildlife Rescue</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Left Header -->
+    <div class="panel top-left">
+      <div class="accent-bar"></div>
+      <div class="title-row">TIGER RUSH <span>// CHENNAI RESCUE OPS</span></div>
+      <div id="officer-loc" class="telemetry-line">OFFICER LOC: Wildlife Rescue Sector</div>
+      <div id="tiger-loc" class="telemetry-line amber">TIGER LOC: Scanning...</div>
+      <div id="phase-text" class="phase-line">PHASE 1 (0-30s): Track tiger via Drone [D] and inspect map [M].</div>
+    </div>
+
+    <!-- Top Center Telemetry -->
+    <div class="panel top-center">
+      <div id="timer-text" class="timer-display">03:00</div>
+      <div class="bar-label" id="panic-label">CITY PANIC METER: 0%</div>
+      <div class="bar-track"><div id="panic-bar" class="bar-fill green" style="width:0%"></div></div>
+      <div class="bar-label" id="progress-label">RESCUE PROGRESS: 0% | Route: --m</div>
+      <div class="bar-track small"><div id="progress-bar" class="bar-fill cyan" style="width:0%"></div></div>
+    </div>
+
+    <!-- Left Civilian & Tool Panel -->
+    <div class="panel left-safety">
+      <div class="section-hdr">CIVILIAN SAFETY &amp; TOOLS</div>
+      <div id="danger-count" class="stat-red">Civilians in Danger: 0</div>
+      <div id="safe-count" class="stat-green">Safely Evacuated: 0 / 42</div>
+      <div id="tools-count" class="stat-muted">Warning Lights: 0/6 | Barricades: 0/8</div>
+    </div>
+
+    <!-- Top Right MiniMap + Drone PiP -->
+    <div class="right-stack">
+      <div class="panel minimap-panel">
+        <div class="panel-hdr">
+          <span>LIVE TACTICAL MAP</span>
+          <button id="btn-open-map" class="mini-btn">[M] Expand</button>
+        </div>
+        <canvas id="minimap-canvas" width="240" height="240"></canvas>
+        <div class="mini-legend">O:Tiger &nbsp; G:Officer &nbsp; B:Drone &nbsp; R:Danger</div>
+      </div>
+
+      <div class="panel drone-panel">
+        <div id="drone-status" class="panel-hdr cyan">DRONE: ACTIVE SURVEILLANCE [D]</div>
+        <canvas id="drone-canvas" width="256" height="144"></canvas>
+        <div id="tracking-status" class="track-line">TRACKING: LIVE LOCK</div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls & Tool Toast -->
+    <div class="panel bottom-bar">
+      <div id="tool-toast" class="toast-line">Click game view to lock mouse (or drag to look). Rescue tools ready!</div>
+      <div class="tool-buttons">
+        <button class="tool-btn" data-key="D">[D] Drone</button>
+        <button class="tool-btn" data-key="1">[1] Warning Light</button>
+        <button class="tool-btn" data-key="2">[2] Barricade</button>
+        <button class="tool-btn" data-key="3">[3] Evacuate Alert</button>
+        <button class="tool-btn" data-key="E">[E] Update Route</button>
+        <button class="tool-btn" data-key="M">[M] Full Map</button>
+        <button class="tool-btn" data-key="ESC">[Esc] Pause</button>
+      </div>
+      <div class="controls-hint">WASD / Arrows: Move &nbsp;|&nbsp; Shift: Run &nbsp;|&nbsp; Mouse / Drag: Camera</div>
+    </div>
+  </div>
+
+  <!-- FULL SCREEN INTERACTIVE MAP (M) -->
+  <div id="fullmap-modal" class="modal hidden">
+    <div class="fullmap-shell">
+      <div class="fullmap-header">
+        <span>CHENNAI LIVE WILDLIFE RESCUE MAP</span>
+        <button id="btn-close-map" class="btn danger">CLOSE MAP [M]</button>
+      </div>
+      <div class="fullmap-body">
+        <div class="fullmap-viewport" id="fullmap-viewport">
+          <canvas id="fullmap-canvas" width="840" height="840"></canvas>
+        </div>
+        <div class="fullmap-sidebar">
+          <h3 id="inspector-title">CHENNAI SECTOR OVERVIEW</h3>
+          <p id="inspector-body">Click any of the 20 location pins on the map to inspect details. Scroll to Zoom, Drag to Pan.</p>
+          <div class="legend-box">
+            <h4>MAP MARKER LEGEND</h4>
+            <ul>
+              <li><span class="dot orange"></span> Tiger Live / Last-Known Location</li>
+              <li><span class="dot green"></span> Forest Rescue Officer</li>
+              <li><span class="dot blue"></span> Surveillance Drone</li>
+              <li><span class="dot red"></span> Civilians in Danger</li>
+              <li><span class="dot yellow"></span> Tiger Movement Trail</li>
+              <li><span class="dot route"></span> Dynamic Safe Route to Enclosure</li>
+              <li><span class="dot enclosure"></span> Wildlife Rescue Enclosure Target</li>
+            </ul>
+          </div>
+          <div class="zoom-controls">
+            <span id="zoom-label">1.0x</span>
+            <button id="btn-zoom-in" class="btn primary">ZOOM +</button>
+            <button id="btn-zoom-out" class="btn primary">ZOOM -</button>
+            <button id="btn-zoom-reset" class="btn secondary">RESET</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN MENU -->
+  <div id="main-menu" class="modal">
+    <div class="menu-card">
+      <div class="accent-bar"></div>
+      <h1>TIGER RUSH</h1>
+      <div class="tagline">TRACK THE TIGER. PROTECT THE PEOPLE. COMPLETE THE RESCUE.</div>
+      <p class="briefing">
+        An escaped Bengal tiger is roaming freely across 20 interconnected zones of Chennai.
+        Track it with your drone <b>[D]</b>, evacuate civilians <b>[3]</b>, place warning lights <b>[1]</b> and safety barricades <b>[2]</b>,
+        and guide the tiger safely back into the <b>Wildlife Rescue Enclosure</b> before panic hits 100% or any civilian makes physical contact.
+      </p>
+      <div class="menu-actions">
+        <button id="btn-start-challenge" class="btn orange lg">START CHALLENGE MODE (3 MIN)</button>
+        <button id="btn-start-freeroam" class="btn primary lg">START FREE-ROAM MODE</button>
+      </div>
+      <div class="menu-controls">
+        <b>Controls:</b> WASD Move &nbsp;|&nbsp; Shift Run &nbsp;|&nbsp; Mouse Look &nbsp;|&nbsp; D Drone &nbsp;|&nbsp; 1 Light &nbsp;|&nbsp; 2 Barricade &nbsp;|&nbsp; 3 Evacuate &nbsp;|&nbsp; M Map &nbsp;|&nbsp; Esc Pause
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MENU -->
+  <div id="pause-menu" class="modal hidden">
+    <div class="menu-card compact">
+      <h2>MISSION PAUSED</h2>
+      <div class="stack-btns">
+        <button id="btn-resume" class="btn green">RESUME MISSION</button>
+        <button id="btn-restart" class="btn orange">RESTART CURRENT MODE</button>
+        <button id="btn-to-menu" class="btn primary">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WIN / GAME OVER SCREEN -->
+  <div id="end-screen" class="modal hidden">
+    <div class="menu-card compact wide">
+      <h2 id="end-title">MISSION COMPLETE!</h2>
+      <pre id="end-summary" class="stats-box"></pre>
+      <div class="menu-actions">
+        <button id="btn-retry-challenge" class="btn orange">PLAY CHALLENGE</button>
+        <button id="btn-play-freeroam" class="btn primary">PLAY FREE-ROAM</button>
+        <button id="btn-end-menu" class="btn secondary">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./three.min.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>
